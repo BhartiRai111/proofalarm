@@ -147,7 +147,7 @@ fun ProofCaptureScreen(
             Text(instructions, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 isDeleted -> DeletedCard(onExit)
-                isSubmitted -> SubmittedCard(isSaving, isVerifying, verification, submissionError, onExit, onDeleteSubmitted)
+                isSubmitted -> SubmittedCard(isSaving, isVerifying, verification, submissionError, onExit, onDelete = { capturedPath = null; onDeleteSubmitted() })
                 capturedPath != null -> PreviewContent(
                     path = capturedPath!!,
                     video = isVideo,
@@ -284,7 +284,7 @@ private fun ColumnScope.SubmittedCard(isSaving: Boolean, isVerifying: Boolean, v
             verification?.confidence?.let { Text("Pose confidence: ${(it * 100).toInt()}%", style = MaterialTheme.typography.bodySmall) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (verification?.status?.name != "VERIFIED") {
-                OutlinedButton(onClick = { capturedPath = null; onDelete() }, enabled = !isSaving && !isVerifying, modifier = Modifier.padding(top = 12.dp)) {
+                OutlinedButton(onClick = onDelete, enabled = !isSaving && !isVerifying, modifier = Modifier.padding(top = 12.dp)) {
                     Text(if (isSaving) "Removing…" else "Retry with a new video")
                 }
             }
