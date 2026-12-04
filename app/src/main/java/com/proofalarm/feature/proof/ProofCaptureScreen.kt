@@ -147,7 +147,7 @@ fun ProofCaptureScreen(
             Text(instructions, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 isDeleted -> DeletedCard(onExit)
-                isSubmitted -> SubmittedCard(isSaving, isVerifying, verification, submissionError, onExit, onDelete = { capturedPath = null; onDeleteSubmitted() })
+                isSubmitted -> SubmittedCard(activityName, isSaving, isVerifying, verification, submissionError, onExit, onDelete = { capturedPath = null; onDeleteSubmitted() })
                 capturedPath != null -> PreviewContent(
                     path = capturedPath!!,
                     video = isVideo,
@@ -273,7 +273,7 @@ private fun ColumnScope.PreviewContent(path: String, video: Boolean, isSaving: B
 }
 
 @Composable
-private fun ColumnScope.SubmittedCard(isSaving: Boolean, isVerifying: Boolean, verification: VerificationResult?, error: String?, onExit: () -> Unit, onDelete: () -> Unit) {
+private fun ColumnScope.SubmittedCard(activityName: String, isSaving: Boolean, isVerifying: Boolean, verification: VerificationResult?, error: String?, onExit: () -> Unit, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (isVerifying) CircularProgressIndicator(Modifier.size(42.dp))
