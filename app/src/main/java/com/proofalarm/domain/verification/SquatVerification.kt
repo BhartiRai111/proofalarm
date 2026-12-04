@@ -78,7 +78,7 @@ class SquatVerification @Inject constructor() : ActivityVerifier {
         val denominator = kotlin.math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by))
         if (denominator == 0f) return null
         val cosine = ((ax * bx + ay * by) / denominator).coerceIn(-1f, 1f)
-        return Observation(Math.toDegrees(kotlin.math.acos(cosine).toDouble()), visibility)
+        return Observation(Math.toDegrees(kotlin.math.acos(cosine.toDouble())), visibility)
     }
 
     private fun rotate(bitmap: Bitmap, degrees: Int): Bitmap {
