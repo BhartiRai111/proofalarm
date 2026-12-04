@@ -128,7 +128,7 @@ private fun EmptyRoutine(onQuickAdd: () -> Unit) {
             Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(34.dp), tint = colors.primary)
             Spacer(Modifier.height(10.dp))
             Text("Your routine starts here", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Add an alarm to plan a task. Proof tracking will come in a later phase.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Text("Create a task alarm, then complete it with a photo or video check where supported.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onQuickAdd) { Text("Browse alarms") }
         }
@@ -154,6 +154,7 @@ private fun greeting(): String = when (LocalTime.now().hour) {
     in 12..16 -> "afternoon"
     else -> "evening"
 }
+
 
 
 

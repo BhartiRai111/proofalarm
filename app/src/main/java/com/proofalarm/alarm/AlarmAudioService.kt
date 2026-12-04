@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import com.proofalarm.core.database.TaskSessionDao
@@ -32,7 +33,7 @@ class AlarmAudioService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable {
         val sessionId = getSharedPreferences(STATE_PREFS, MODE_PRIVATE).getLong(EXTRA_SESSION_ID, -1L)
-        if (sessionId > 0) CoroutineScope(Dispatchers.IO).launch { taskSessionDao.setStatus(sessionId, "TIMED_OUT", System.currentTimeMillis()) }
+        if (sessionId > 0) updateSessionStatus(sessionId, "TIMED_OUT")
         stopSelf()
     }
 
@@ -56,16 +57,28 @@ class AlarmAudioService : Service() {
         val voice = intent?.getBooleanExtra(EXTRA_VOICE, prefs.getBoolean(EXTRA_VOICE, true)) ?: prefs.getBoolean(EXTRA_VOICE, true)
         val sessionId = intent?.getLongExtra(EXTRA_SESSION_ID, prefs.getLong(EXTRA_SESSION_ID, -1L)) ?: prefs.getLong(EXTRA_SESSION_ID, -1L)
         val mediaType = intent?.getStringExtra(EXTRA_MEDIA_TYPE) ?: prefs.getString(EXTRA_MEDIA_TYPE, "CHECK_IN") ?: "CHECK_IN"
+        val previousSessionId = prefs.getLong(EXTRA_SESSION_ID, -1L)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val ringStartedAt = AlarmRingTiming.startForSession(
+            previousSessionId, sessionId, prefs.getLong(EXTRA_RING_STARTED_AT, -1L), nowElapsed
+        )
+        if (previousSessionId > 0L && previousSessionId != sessionId) updateSessionStatus(previousSessionId, "INTERRUPTED")
         prefs.edit().putString(EXTRA_TITLE, title).putString(EXTRA_CATEGORY, category)
             .putString(EXTRA_VALIDATION, validation).putString(EXTRA_SOUND, sound)
             .putBoolean(EXTRA_VOICE, voice).putLong(EXTRA_SESSION_ID, sessionId)
-            .putString(EXTRA_MEDIA_TYPE, mediaType).apply()
+            .putLong(EXTRA_RING_STARTED_AT, ringStartedAt).putString(EXTRA_MEDIA_TYPE, mediaType).apply()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification(title, category, validation, sessionId, mediaType))
+        val remaining = AlarmRingTiming.remainingMillis(ringStartedAt, nowElapsed, MAX_RING_MILLIS)
+        if (remaining == 0L) {
+            if (sessionId > 0L) updateSessionStatus(sessionId, "TIMED_OUT")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         startSound(sound)
         if (voice) announce(title, category)
         handler.removeCallbacks(timeout)
-        handler.postDelayed(timeout, MAX_RING_MILLIS)
+        handler.postDelayed(timeout, remaining)
         return START_STICKY
     }
 
@@ -100,18 +113,31 @@ class AlarmAudioService : Service() {
             else -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         } ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: return
         runCatching {
-            player?.release()
+            player?.let { media -> runCatching { if (media.isPlaying) media.stop(); media.release() } }
             player = MediaPlayer().apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                setWakeMode(this@AlarmAudioService, android.os.PowerManager.PARTIAL_WAKE_LOCK)
                 setDataSource(this@AlarmAudioService, uri)
                 isLooping = true
-                prepare()
-                start()
+                setOnPreparedListener { prepared -> if (player === prepared) prepared.start() }
+                setOnErrorListener { failed, _, _ ->
+                    failed.release()
+                    if (player === failed) player = null
+                    true
+                }
+                prepareAsync()
             }
         }
     }
 
+    private fun updateSessionStatus(sessionId: Long, status: String) {
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { taskSessionDao.setStatus(sessionId, status, System.currentTimeMillis()) }
+        }
+    }
+
     private fun announce(title: String, category: String) {
+        tts?.shutdown()
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.getDefault()
@@ -155,7 +181,9 @@ class AlarmAudioService : Service() {
         const val EXTRA_MEDIA_TYPE = "com.proofalarm.extra.MEDIA_TYPE"
         const val CHANNEL_ID = "active_alarms"
         const val STATE_PREFS = "active_alarm_state"
+        const val EXTRA_RING_STARTED_AT = "com.proofalarm.extra.RING_STARTED_AT_ELAPSED"
         const val NOTIFICATION_ID = 5101
         const val MAX_RING_MILLIS = 30L * 60L * 1000L
     }
 }
+

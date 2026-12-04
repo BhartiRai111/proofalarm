@@ -9,6 +9,7 @@ import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -16,6 +17,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 class SquatVerification @Inject constructor() : ActivityVerifier {
     override suspend fun verify(request: VerificationRequest): VerificationResult {
+        if (!request.hasValidConfidenceThreshold()) return result(VerificationStatus.ERROR, "Confidence threshold must be between 0% and 100%.")
         if (request.mediaType != "VIDEO") return result(VerificationStatus.INVALID_MEDIA, "Squat verification requires a video.")
         if (request.requiredCount !in 1..99) return result(VerificationStatus.ERROR, "Set a squat count from 1 to 99.")
         val file = File(request.mediaPath)
@@ -61,6 +63,8 @@ class SquatVerification @Inject constructor() : ActivityVerifier {
             val status = if (counter.count >= request.requiredCount) VerificationStatus.VERIFIED else VerificationStatus.REJECTED
             val detail = "Detected ${counter.count} complete squats; required ${request.requiredCount}." + if (status == VerificationStatus.REJECTED) " The alarm remains active." else ""
             return VerificationResult(status, confidence, counter.count, detail)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             return result(VerificationStatus.ERROR, "Pose analysis failed: ${error.message ?: "unknown error"}. The alarm remains active.")
         } finally {

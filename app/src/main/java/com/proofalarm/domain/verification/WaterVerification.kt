@@ -15,9 +15,11 @@ import java.io.File
 import javax.inject.Inject
 import android.content.Context
 import kotlin.math.hypot
+import kotlinx.coroutines.CancellationException
 
 class WaterVerification @Inject constructor(@ApplicationContext private val context: Context) : ActivityVerifier {
     override suspend fun verify(request: VerificationRequest): VerificationResult {
+        if (!request.hasValidConfidenceThreshold()) return result(VerificationStatus.ERROR, "Confidence threshold must be between 0% and 100%.")
         if (request.mediaType != "VIDEO") return result(VerificationStatus.INVALID_MEDIA, "Drinking verification requires a video.")
         val file = File(request.mediaPath)
         if (!file.isFile || file.length() == 0L) return result(VerificationStatus.INVALID_MEDIA, "The proof video is missing or empty.")
@@ -42,8 +44,10 @@ class WaterVerification @Inject constructor(@ApplicationContext private val cont
                     val frame = rotate(bitmap, rotation)
                     try {
                         val image = InputImage.fromBitmap(frame, 0)
-                        val labels = labeler.process(image).awaitResult()
-                        vesselConfidence = maxOf(vesselConfidence, labels.filter { it.text.lowercase() in VESSEL_LABELS }.maxOfOrNull { it.confidence } ?: 0f)
+                        if (time % IMAGE_LABEL_INTERVAL_MS == 0L) {
+                            val labels = labeler.process(image).awaitResult()
+                            vesselConfidence = maxOf(vesselConfidence, labels.filter { it.text.lowercase() in VESSEL_LABELS }.maxOfOrNull { it.confidence } ?: 0f)
+                        }
                         val pose = poseDetector.process(image).awaitResult()
                         val gesture = drinkingGesture(pose.getPoseLandmark(PoseLandmark.NOSE), pose.getPoseLandmark(PoseLandmark.LEFT_WRIST), pose.getPoseLandmark(PoseLandmark.RIGHT_WRIST), pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER), pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER))
                         if (gesture != null) {
@@ -65,6 +69,8 @@ class WaterVerification @Inject constructor(@ApplicationContext private val cont
             if (vesselConfidence < request.confidenceThreshold) return VerificationResult(VerificationStatus.REJECTED, confidence, gestureCounter.count, "A bottle or cup was not recognized in the video. Show the drink container clearly.")
             if (gestureCounter.count < REQUIRED_GESTURES) return VerificationResult(VerificationStatus.REJECTED, confidence, gestureCounter.count, "No complete hand-to-mouth drinking gesture was detected. The alarm remains active.")
             return VerificationResult(VerificationStatus.VERIFIED, confidence, gestureCounter.count, "A drinking gesture and a bottle or cup were detected. This visual check cannot confirm that water was swallowed.")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             return result(VerificationStatus.ERROR, "Drinking video analysis failed: ${error.message ?: "unknown error"}. The alarm remains active.")
         } finally {
@@ -101,6 +107,7 @@ class WaterVerification @Inject constructor(@ApplicationContext private val cont
     companion object {
         private val VESSEL_LABELS = setOf("bottle", "cup", "mug", "water bottle", "drink")
         private const val FRAME_INTERVAL_MS = 500L
+        private const val IMAGE_LABEL_INTERVAL_MS = 1_000L
         private const val MAX_FRAMES = 241
         private const val MAX_DURATION_MS = 120_000L
         private const val MIN_POSE_FRAMES = 4

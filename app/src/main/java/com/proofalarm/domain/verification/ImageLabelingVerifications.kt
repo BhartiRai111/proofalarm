@@ -9,11 +9,13 @@ import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class ImageLabelingVerifier @Inject constructor(@ApplicationContext private val context: Context) {
     suspend fun verify(request: VerificationRequest, activity: ActivityLabels): VerificationResult {
+        if (!request.hasValidConfidenceThreshold()) return VerificationResult(VerificationStatus.ERROR, details = "Confidence threshold must be between 0% and 100%.")
         if (request.mediaType != "PHOTO") return VerificationResult(VerificationStatus.INVALID_MEDIA, details = "This activity needs a photo.")
         val file = File(request.mediaPath)
         if (!file.isFile || file.length() == 0L) return VerificationResult(VerificationStatus.INVALID_MEDIA, details = "The proof photo is missing or empty.")
@@ -33,6 +35,8 @@ class ImageLabelingVerifier @Inject constructor(@ApplicationContext private val 
                 )
                 else -> VerificationResult(VerificationStatus.VERIFIED, best.second, details = activity.verifiedMessage(best.first))
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             VerificationResult(VerificationStatus.ERROR, details = "On-device image recognition failed: ${error.message ?: "unknown error"}. The alarm remains active.")
         } finally {

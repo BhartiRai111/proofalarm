@@ -20,8 +20,8 @@ data class AlarmEditorState(
     val scheduledTime: String = "07:00",
     val repeatType: String = "Daily",
     val repeatDays: Set<Int> = setOf(1, 2, 3, 4, 5),
-    val validationType: String = "5 squats or jumps (video)",
-    val validationConfig: String = "{\"media\":\"video\",\"exercise\":\"squat_or_jump\",\"count\":5}",
+    val validationType: String = "5 squats (video)",
+    val validationConfig: String = "{\"media\":\"video\",\"exercise\":\"squat\",\"count\":5}",
     val soundUri: String = "default",
     val voiceAnnouncements: Boolean = true,
     val enabled: Boolean = true,
@@ -82,3 +82,4 @@ class AlarmEditorViewModel @Inject constructor(
         }.onFailure { error -> _state.update { it.copy(error = error.message ?: "Could not save alarm") } }
     }
 }
+

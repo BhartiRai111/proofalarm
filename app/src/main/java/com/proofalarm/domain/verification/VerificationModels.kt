@@ -6,7 +6,9 @@ data class VerificationRequest(
     val activity: String,
     val requiredCount: Int,
     val confidenceThreshold: Float = 0.65f
-)
+) {
+    fun hasValidConfidenceThreshold(): Boolean = confidenceThreshold.isFinite() && confidenceThreshold in 0f..1f
+}
 
 enum class VerificationStatus { VERIFIED, REJECTED, LOW_CONFIDENCE, INVALID_MEDIA, PROCESSING, ERROR }
 

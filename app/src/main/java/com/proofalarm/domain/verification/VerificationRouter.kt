@@ -11,6 +11,10 @@ class VerificationRouter @Inject constructor(
     private val study: StudyVerification
 ) : VerificationEngine {
     override suspend fun verify(request: VerificationRequest): VerificationResult {
+        if (!request.hasValidConfidenceThreshold()) return VerificationResult(
+            VerificationStatus.ERROR,
+            details = "Confidence threshold must be between 0% and 100%. The alarm remains active."
+        )
         val activity = request.activity.lowercase()
         return when {
             "jump" in activity -> jump.verify(request)

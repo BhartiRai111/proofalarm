@@ -39,7 +39,7 @@ class RoomProofRepository @Inject constructor(
                     mediaType = mediaType,
                     capturedAt = now,
                     verificationStatus = STATUS_PENDING,
-                    verificationDetails = "Captured locally. Verification is not available until Phase 4."
+                    verificationDetails = "Captured privately. On-device verification is queued."
                 )
             )
             sessionDao.recordAttempt(sessionId, "PROOF_SUBMITTED")
@@ -80,3 +80,4 @@ class RoomProofRepository @Inject constructor(
         const val PROOFS_DIRECTORY = "proofs"
     }
 }
+

@@ -22,11 +22,15 @@ class AlarmStopReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (sessionId > 0) sessionDao.setStatus(sessionId, if (verified) "COMPLETED" else "EMERGENCY_DISMISSED", if (verified) System.currentTimeMillis() else null)
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, AlarmAudioService::class.java).setAction(AlarmAudioService.ACTION_STOP)
-                        .putExtra(AlarmAudioService.EXTRA_SESSION_ID, sessionId)
-                )
+                val activeSessionId = context.getSharedPreferences(AlarmAudioService.STATE_PREFS, Context.MODE_PRIVATE)
+                    .getLong(AlarmAudioService.EXTRA_SESSION_ID, -1L)
+                if (AlarmRingTiming.isActiveSession(activeSessionId, sessionId)) {
+                    ContextCompat.startForegroundService(
+                        context,
+                        Intent(context, AlarmAudioService::class.java).setAction(AlarmAudioService.ACTION_STOP)
+                            .putExtra(AlarmAudioService.EXTRA_SESSION_ID, sessionId)
+                    )
+                }
             } finally { pending.finish() }
         }
     }

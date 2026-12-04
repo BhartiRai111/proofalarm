@@ -94,10 +94,12 @@ private fun ActiveAlarmScreen(title: String, category: String, validation: Strin
                     .putExtra(ProofCaptureActivity.EXTRA_INSTRUCTIONS, validation))
             }) { Text(if (mediaType == "VIDEO") "Record video" else "Capture photo") }
         } else {
-            Text("This activity uses a check-in rather than a camera file. Check-in validation is planned for a later phase.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Check-in is not verified automatically yet. The alarm ends after 30 minutes or emergency stop.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         proofStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
-        Text("The alarm stays active until verification is implemented. It stops after 30 minutes, or you can use emergency stop at any time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (mediaType == "PHOTO" || mediaType == "VIDEO") {
+            Text("It stops after successful verification. Rejected proof keeps it ringing; emergency stop or the 30-minute safety limit also ends it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Spacer(Modifier.height(28.dp))
         Button(onClick = { confirmStop = true }) { Text("Emergency stop") }
     }

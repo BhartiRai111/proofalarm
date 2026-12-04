@@ -1,37 +1,38 @@
 # ProofAlarm
 
-ProofAlarm is an offline-first Android accountability alarm app. This repository is being built in small phases. Phase 1 establishes the native Compose app, architecture foundations, persistence, theme settings, navigation, and a dashboard. Alarm scheduling, evidence capture, and verification arrive in later phases.
+ProofAlarm is an offline-first Android accountability alarm. Users complete a task and submit private photo or video evidence; supported on-device checks decide whether the alarm can stop.
 
-## Build
+## Build and checks
 
-Open the repository in Android Studio with JDK 17 and Android SDK 36 installed. Or use the included GitHub Actions workflow to build and test on pushes and pull requests.
+- Android Studio, JDK 17, and Android SDK 37 are required for local builds.
+- CI runs `testDebugUnitTest`, `assembleDebug`, `assembleRelease`, and Compose UI tests on an API 35 emulator.
+- CI publishes a debug APK and an **unsigned, minified release APK**. The release artifact is for build review; it is not signed for installation or Play Store distribution.
 
-## Phase 1 scope
+## Alarm reliability
 
-- Kotlin + Jetpack Compose, Navigation Compose, Material 3
-- Hilt, Room, and Preferences DataStore wiring
-- Dark and light themes with a persistent theme setting
-- Home dashboard, alarm list, and settings destinations
-- Empty state until alarm CRUD is implemented
+- AlarmManager schedules exact alarm-clock events. Enabling an alarm requires Android's Alarms & reminders access; notifications and full-screen display may require additional Android permissions.
+- Schedules are rebuilt after boot, clock/time-zone changes, app replacement, and exact-alarm access being granted again.
+- Ringing uses a foreground media-playback service and holds a partial wake lock only while the alarm audio plays. Its 30-minute safety limit is preserved when Android recreates the service. A newer simultaneous alarm marks the older session interrupted.
+- Users can always emergency-dismiss. Force-stop, uninstall, disabled permissions, and manufacturer battery restrictions remain controlled by Android.
+- No battery-optimization exemption is requested.
 
-The dashboard does not claim activity completion or verify evidence. Alarm CRUD, repeat scheduling, ringing, and the active alarm interface are implemented in Phase 2. Camera capture and AI verification are not included yet.
+## Proof and verification
 
-## Phase 2 alarm behavior
+- CameraX saves silent videos and photos in app-private `files/proofs`; submissions and verification results are stored in Room.
+- Squats use on-device ML Kit Pose Detection and complete down/return-to-standing cycles. The current pose API is beta.
+- Water videos are checked for a bottle/cup label and a hand-to-mouth gesture. This cannot establish that the user swallowed water.
+- Food, gym/workout, and study photos use the bundled on-device ML Kit image-labeling model. A gym-equipment match cannot establish physical gym attendance. Labels can be wrong; low-confidence evidence is rejected or returned for another attempt.
+- Jump, sleep, and medicine are not automatically verified yet. Unsupported checks do not stop the alarm.
+- Confidence thresholds are request-configurable and validated to the 0..1 range. Media is not uploaded; the app does not request Internet permission.
 
-- Create, edit, enable, disable, and delete alarms with one-time, daily, weekly, or custom weekday repeats.
-- Save activity-specific proof requirements, system alarm sound selection, and voice announcements locally.
-- Exact alarms use Android's Alarms & reminders special access. Notifications and full-screen alarm display may also require user permission.
-- Alarms recover after reboot, device time/time-zone changes, app replacement, and exact-alarm access being granted again.
-- Active alarms ring for at most 30 minutes and always offer emergency dismissal.
+## Permissions and privacy
 
-Phase 2 stores proof requirements and displays them at alarm time; it does not capture media, verify activity completion, or record task sessions. Food photos and workout-ready photos are prompts, not proof that eating or gym attendance occurred. Physical-device alarm reliability still needs validation across Android vendors and battery settings.
+- Camera access is requested only when proof capture opens.
+- Photos and videos remain in private app storage. `allowBackup` is disabled.
+- Pose and image-label models are bundled in the APK and can run offline. No login, analytics, or evidence upload is implemented.
+- Alarm permissions and manufacturer battery settings can affect delivery; users can inspect the current system access in Android Settings.
 
-## Phase 3 proof capture
+## Physical-device validation still required
 
-- CameraX 1.7 captures task-specific photos or silent videos in app-private `files/proofs` storage.
-- Captures can be previewed, retaken, submitted to the local Room database, and deleted before returning to the ringing alarm.
-- A proof submission is marked `PENDING`; submitting it does not stop the alarm or claim that the activity was verified.
-- Camera permission is requested only when a user opens capture. Media is not uploaded to a server, and video microphone audio is disabled.
-- Deleting an alarm also removes its saved proof records and local files.
+CI verifies business logic, APK variants, and Compose UI on an emulator. Before release, follow [`docs/phase6-device-checklist.md`](docs/phase6-device-checklist.md) on real Android devices, especially Android 10 and newer devices with aggressive battery management. No physical-device run is claimed by CI.
 
-Camera and video behavior still needs physical-device testing. On-device AI verification is Phase 4.
