@@ -10,4 +10,6 @@ import androidx.room.RoomDatabase
 )
 abstract class ProofAlarmDatabase : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
+    abstract fun taskSessionDao(): TaskSessionDao
+    abstract fun proofRecordDao(): ProofRecordDao
 }

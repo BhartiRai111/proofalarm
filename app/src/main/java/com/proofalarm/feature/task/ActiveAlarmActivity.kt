@@ -3,7 +3,10 @@ package com.proofalarm.feature.task
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.proofalarm.alarm.AlarmAudioService
+import com.proofalarm.alarm.AlarmStopReceiver
 import com.proofalarm.feature.theme.ProofAlarmTheme
+import com.proofalarm.feature.proof.ProofCaptureActivity
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -41,11 +46,13 @@ class ActiveAlarmActivity : ComponentActivity() {
         val title = intent.getStringExtra(AlarmAudioService.EXTRA_TITLE) ?: "ProofAlarm"
         val category = intent.getStringExtra(AlarmAudioService.EXTRA_CATEGORY) ?: "Task"
         val validation = intent.getStringExtra(AlarmAudioService.EXTRA_VALIDATION) ?: "Complete your task"
+        val sessionId = intent.getLongExtra(AlarmAudioService.EXTRA_SESSION_ID, -1L)
+        val mediaType = intent.getStringExtra(AlarmAudioService.EXTRA_MEDIA_TYPE) ?: "CHECK_IN"
         setContent {
             ProofAlarmTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    ActiveAlarmScreen(title, category, validation, onEmergencyStop = {
-                        startService(Intent(this, AlarmAudioService::class.java).setAction(AlarmAudioService.ACTION_STOP))
+                    ActiveAlarmScreen(title, category, validation, sessionId, mediaType, onEmergencyStop = {
+                        sendBroadcast(Intent(this, AlarmStopReceiver::class.java).putExtra(AlarmAudioService.EXTRA_SESSION_ID, sessionId))
                         finish()
                     })
                 }
@@ -55,8 +62,16 @@ class ActiveAlarmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ActiveAlarmScreen(title: String, category: String, validation: String, onEmergencyStop: () -> Unit) {
+private fun ActiveAlarmScreen(title: String, category: String, validation: String, sessionId: Long, mediaType: String, onEmergencyStop: () -> Unit) {
     var confirmStop by rememberSaveable { mutableStateOf(false) }
+    var proofStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            proofStatus = if (result.data?.getBooleanExtra(ProofCaptureActivity.EXTRA_PROOF_DELETED, false) == true) "Submitted proof deleted · alarm remains active"
+            else "Proof saved privately · awaiting verification"
+        }
+    }
     Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.primary)
         Text(LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm", Locale.getDefault())), style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold)
@@ -67,7 +82,19 @@ private fun ActiveAlarmScreen(title: String, category: String, validation: Strin
         Text("Your task", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(validation, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(14.dp))
-        Text("Proof capture will be available in the next phase. The alarm will stop after 30 minutes, or you can use emergency stop at any time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (mediaType == "PHOTO" || mediaType == "VIDEO") {
+            Button(onClick = {
+                captureLauncher.launch(Intent(context, ProofCaptureActivity::class.java)
+                    .putExtra(ProofCaptureActivity.EXTRA_SESSION_ID, sessionId)
+                    .putExtra(ProofCaptureActivity.EXTRA_MEDIA_TYPE, mediaType)
+                    .putExtra(ProofCaptureActivity.EXTRA_ACTIVITY_NAME, category)
+                    .putExtra(ProofCaptureActivity.EXTRA_INSTRUCTIONS, validation))
+            }) { Text(if (mediaType == "VIDEO") "Record video" else "Capture photo") }
+        } else {
+            Text("This activity uses a check-in rather than a camera file. Check-in validation is planned for a later phase.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        proofStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+        Text("The alarm stays active until verification is implemented. It stops after 30 minutes, or you can use emergency stop at any time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(28.dp))
         Button(onClick = { confirmStop = true }) { Text("Emergency stop") }
     }

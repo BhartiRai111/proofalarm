@@ -15,20 +15,38 @@ import android.os.IBinder
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
+import com.proofalarm.core.database.TaskSessionDao
 import com.proofalarm.feature.task.ActiveAlarmActivity
+import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class AlarmAudioService : Service() {
+    @Inject lateinit var taskSessionDao: TaskSessionDao
     private var player: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val timeout = Runnable { stopSelf() }
+    private val timeout = Runnable {
+        val sessionId = getSharedPreferences(STATE_PREFS, MODE_PRIVATE).getLong(EXTRA_SESSION_ID, -1L)
+        if (sessionId > 0) CoroutineScope(Dispatchers.IO).launch { taskSessionDao.setStatus(sessionId, "TIMED_OUT", System.currentTimeMillis()) }
+        stopSelf()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            getSharedPreferences(STATE_PREFS, MODE_PRIVATE).edit().clear().apply()
-            stopSelf()
-            return START_NOT_STICKY
+            val preferences = getSharedPreferences(STATE_PREFS, MODE_PRIVATE)
+            val requestedSession = intent.getLongExtra(EXTRA_SESSION_ID, -1L)
+            val activeSession = preferences.getLong(EXTRA_SESSION_ID, -1L)
+            if (requestedSession <= 0L || requestedSession == activeSession) {
+                preferences.edit().clear().apply()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            return START_STICKY
         }
         val prefs = getSharedPreferences(STATE_PREFS, MODE_PRIVATE)
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: prefs.getString(EXTRA_TITLE, "ProofAlarm") ?: "ProofAlarm"
@@ -36,11 +54,14 @@ class AlarmAudioService : Service() {
         val validation = intent?.getStringExtra(EXTRA_VALIDATION) ?: prefs.getString(EXTRA_VALIDATION, "") ?: ""
         val sound = intent?.getStringExtra(EXTRA_SOUND) ?: prefs.getString(EXTRA_SOUND, "default") ?: "default"
         val voice = intent?.getBooleanExtra(EXTRA_VOICE, prefs.getBoolean(EXTRA_VOICE, true)) ?: prefs.getBoolean(EXTRA_VOICE, true)
+        val sessionId = intent?.getLongExtra(EXTRA_SESSION_ID, prefs.getLong(EXTRA_SESSION_ID, -1L)) ?: prefs.getLong(EXTRA_SESSION_ID, -1L)
+        val mediaType = intent?.getStringExtra(EXTRA_MEDIA_TYPE) ?: prefs.getString(EXTRA_MEDIA_TYPE, "CHECK_IN") ?: "CHECK_IN"
         prefs.edit().putString(EXTRA_TITLE, title).putString(EXTRA_CATEGORY, category)
             .putString(EXTRA_VALIDATION, validation).putString(EXTRA_SOUND, sound)
-            .putBoolean(EXTRA_VOICE, voice).apply()
+            .putBoolean(EXTRA_VOICE, voice).putLong(EXTRA_SESSION_ID, sessionId)
+            .putString(EXTRA_MEDIA_TYPE, mediaType).apply()
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification(title, category, validation))
+        startForeground(NOTIFICATION_ID, buildNotification(title, category, validation, sessionId, mediaType))
         startSound(sound)
         if (voice) announce(title, category)
         handler.removeCallbacks(timeout)
@@ -48,15 +69,16 @@ class AlarmAudioService : Service() {
         return START_STICKY
     }
 
-    private fun buildNotification(title: String, category: String, validation: String): Notification {
+    private fun buildNotification(title: String, category: String, validation: String, sessionId: Long, mediaType: String): Notification {
         val fullScreen = PendingIntent.getActivity(
             this, 0,
             Intent(this, ActiveAlarmActivity::class.java)
                 .putExtra(EXTRA_TITLE, title).putExtra(EXTRA_CATEGORY, category).putExtra(EXTRA_VALIDATION, validation)
+                .putExtra(EXTRA_SESSION_ID, sessionId).putExtra(EXTRA_MEDIA_TYPE, mediaType)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val stop = PendingIntent.getService(this, 1, Intent(this, AlarmAudioService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getBroadcast(this, sessionId.hashCode(), Intent(this, AlarmStopReceiver::class.java).putExtra(EXTRA_SESSION_ID, sessionId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("$title is ringing")
@@ -129,6 +151,8 @@ class AlarmAudioService : Service() {
         const val EXTRA_VALIDATION = "com.proofalarm.extra.VALIDATION"
         const val EXTRA_SOUND = "com.proofalarm.extra.SOUND"
         const val EXTRA_VOICE = "com.proofalarm.extra.VOICE"
+        const val EXTRA_SESSION_ID = "com.proofalarm.extra.SESSION_ID"
+        const val EXTRA_MEDIA_TYPE = "com.proofalarm.extra.MEDIA_TYPE"
         const val CHANNEL_ID = "active_alarms"
         const val STATE_PREFS = "active_alarm_state"
         const val NOTIFICATION_ID = 5101

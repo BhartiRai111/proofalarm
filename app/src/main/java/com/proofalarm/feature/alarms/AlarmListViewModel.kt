@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.proofalarm.alarm.AlarmScheduler
 import com.proofalarm.domain.model.Alarm
 import com.proofalarm.domain.repository.AlarmRepository
+import com.proofalarm.domain.repository.ProofRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AlarmListViewModel @Inject constructor(
     private val repository: AlarmRepository,
+    private val proofRepository: ProofRepository,
     private val scheduler: AlarmScheduler
 ) : ViewModel() {
     val alarms = repository.observeAlarms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -27,6 +29,7 @@ class AlarmListViewModel @Inject constructor(
 
     fun delete(alarm: Alarm) = viewModelScope.launch {
         scheduler.cancel(alarm.id)
+        proofRepository.deleteEvidenceForAlarm(alarm.id)
         repository.deleteAlarm(alarm.id)
     }
 }

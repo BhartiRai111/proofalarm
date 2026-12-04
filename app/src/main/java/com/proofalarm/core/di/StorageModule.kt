@@ -9,7 +9,9 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.proofalarm.core.database.AlarmDao
+import com.proofalarm.core.database.ProofRecordDao
 import com.proofalarm.core.database.ProofAlarmDatabase
+import com.proofalarm.core.database.TaskSessionDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,6 +36,12 @@ object StorageModule {
 
     @Provides
     fun provideAlarmDao(database: ProofAlarmDatabase): AlarmDao = database.alarmDao()
+
+    @Provides
+    fun provideTaskSessionDao(database: ProofAlarmDatabase): TaskSessionDao = database.taskSessionDao()
+
+    @Provides
+    fun provideProofRecordDao(database: ProofAlarmDatabase): ProofRecordDao = database.proofRecordDao()
 
     @Provides @Singleton
     fun providePreferencesDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
