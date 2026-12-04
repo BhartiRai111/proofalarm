@@ -17,6 +17,8 @@ data class AlarmEntity(
     val enabled: Boolean = true,
     val validationType: String,
     val validationConfig: String = "{}",
+    val soundUri: String = "default",
+    val voiceAnnouncements: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

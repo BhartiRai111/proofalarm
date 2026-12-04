@@ -14,4 +14,14 @@ Open the repository in Android Studio with JDK 17 and Android SDK 36 installed. 
 - Home dashboard, alarm list, and settings destinations
 - Empty state until alarm CRUD is implemented
 
-The dashboard does not claim activity completion or verify evidence. The current phase contains no alarm scheduler, camera, or AI model.
+The dashboard does not claim activity completion or verify evidence. Alarm CRUD, repeat scheduling, ringing, and the active alarm interface are implemented in Phase 2. Camera capture and AI verification are not included yet.
+
+## Phase 2 alarm behavior
+
+- Create, edit, enable, disable, and delete alarms with one-time, daily, weekly, or custom weekday repeats.
+- Save activity-specific proof requirements, system alarm sound selection, and voice announcements locally.
+- Exact alarms use Android's Alarms & reminders special access. Notifications and full-screen alarm display may also require user permission.
+- Alarms recover after reboot, device time/time-zone changes, app replacement, and exact-alarm access being granted again.
+- Active alarms ring for at most 30 minutes and always offer emergency dismissal.
+
+Phase 2 stores proof requirements and displays them at alarm time; it does not capture media, verify activity completion, or record task sessions. Food photos and workout-ready photos are prompts, not proof that eating or gym attendance occurred. Physical-device alarm reliability still needs validation across Android vendors and battery settings.

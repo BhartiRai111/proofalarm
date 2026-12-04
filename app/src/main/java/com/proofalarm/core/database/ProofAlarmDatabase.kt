@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [AlarmEntity::class, TaskSessionEntity::class, ProofRecordEntity::class, DailyStatisticsEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class ProofAlarmDatabase : RoomDatabase() {

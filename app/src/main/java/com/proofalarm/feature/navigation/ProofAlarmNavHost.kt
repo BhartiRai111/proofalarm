@@ -20,6 +20,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.proofalarm.core.datastore.ThemeMode
 import com.proofalarm.feature.alarms.AlarmListScreen
 import com.proofalarm.feature.dashboard.DashboardScreen
@@ -42,14 +44,16 @@ fun ProofAlarmNavHost(modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier,
         bottomBar = {
-            NavigationBar {
-                tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentRoute == tab.route,
-                        onClick = { navController.navigate(tab.route) { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) }
-                    )
+            if (currentRoute?.startsWith("alarm-editor") != true) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.route,
+                            onClick = { navController.navigate(tab.route) { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) }
+                        )
+                    }
                 }
             }
         }
@@ -58,10 +62,13 @@ fun ProofAlarmNavHost(modifier: Modifier = Modifier) {
             composable("home") {
                 val viewModel: DashboardViewModel = hiltViewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
-                DashboardScreen(state, onQuickAdd = { navController.navigate("alarms") })
+                DashboardScreen(state, onQuickAdd = { navController.navigate("alarm-editor/0") })
             }
             composable("alarms") {
-                AlarmListScreen(onBackHome = { navController.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } })
+                AlarmListScreen(onCreate = { navController.navigate("alarm-editor/0") }, onEdit = { navController.navigate("alarm-editor/$it") })
+            }
+            composable("alarm-editor/{alarmId}", arguments = listOf(navArgument("alarmId") { type = NavType.LongType })) {
+                com.proofalarm.feature.alarms.AlarmEditorScreen(onBack = { navController.popBackStack() })
             }
             composable("settings") {
                 val viewModel: SettingsViewModel = hiltViewModel()
