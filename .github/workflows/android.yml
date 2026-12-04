@@ -40,10 +40,15 @@ jobs:
           gradle-version: '9.3.1'
       - name: Run Compose UI tests on an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: gradle --no-daemon connectedDebugAndroidTest
+
+
 
 
 
