@@ -11,14 +11,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.proofalarm.domain.repository.ProofRepository
+import com.proofalarm.domain.verification.VerificationResult
+import com.proofalarm.domain.verification.VerificationStatus
+import com.proofalarm.domain.verification.VerifyProofUseCase
+import com.proofalarm.alarm.AlarmStopReceiver
+import com.proofalarm.alarm.AlarmAudioService
 import com.proofalarm.feature.theme.ProofAlarmTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 @AndroidEntryPoint
 class ProofCaptureActivity : ComponentActivity() {
     @Inject lateinit var proofRepository: ProofRepository
+    @Inject lateinit var verifyProof: VerifyProofUseCase
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +41,8 @@ class ProofCaptureActivity : ComponentActivity() {
                 var deleted by remember { mutableStateOf(false) }
                 var submittedProofId by remember { mutableStateOf<Long?>(null) }
                 var error by remember { mutableStateOf<String?>(null) }
+                var verification by remember { mutableStateOf<VerificationResult?>(null) }
+                var verifying by remember { mutableStateOf(false) }
                 ProofCaptureScreen(
                     sessionId = sessionId,
                     mediaType = mediaType,
@@ -42,6 +52,8 @@ class ProofCaptureActivity : ComponentActivity() {
                     isSubmitted = submitted,
                     isDeleted = deleted,
                     submissionError = error,
+                    verification = verification,
+                    isVerifying = verifying,
                     onExit = { finish() },
                     onDeleteSubmitted = {
                         val id = submittedProofId
@@ -50,8 +62,12 @@ class ProofCaptureActivity : ComponentActivity() {
                             error = null
                             runCatching { proofRepository.deleteEvidence(id) }
                                 .onSuccess {
-                                    deleted = true
-                                    setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_PROOF_DELETED, true))
+                                    deleted = false
+                                    submitted = false
+                                    verification = null
+                                    verifying = false
+                                    submittedProofId = null
+                                    setResult(Activity.RESULT_CANCELED)
                                 }
                                 .onFailure { error = it.message ?: "Could not delete this proof" }
                             saving = false
@@ -65,7 +81,30 @@ class ProofCaptureActivity : ComponentActivity() {
                             error = null
                             lifecycleScope.launch {
                                 runCatching { proofRepository.submitEvidence(sessionId, relativePath, capturedType) }
-                                    .onSuccess { id -> submittedProofId = id; submitted = true; setResult(Activity.RESULT_OK) }
+                                    .onSuccess { id ->
+                                        submittedProofId = id
+                                        submitted = true
+                                        verifying = true
+                                        runCatching { withContext(Dispatchers.Default) { verifyProof(id) } }
+                                            .onSuccess { result ->
+                                                verification = result
+                                                if (result.status == VerificationStatus.VERIFIED) {
+                                                    sendBroadcast(Intent(this@ProofCaptureActivity, AlarmStopReceiver::class.java)
+                                                        .putExtra(AlarmAudioService.EXTRA_SESSION_ID, sessionId)
+                                                        .putExtra(AlarmStopReceiver.EXTRA_VERIFIED, true))
+                                                }
+                                                setResult(Activity.RESULT_OK, Intent()
+                                                    .putExtra(EXTRA_VERIFICATION_STATUS, result.status.name)
+                                                    .putExtra(EXTRA_VERIFICATION_DETAILS, result.details)
+                                                    .putExtra(EXTRA_VERIFIED, result.status == VerificationStatus.VERIFIED))
+                                            }
+                                            .onFailure { err ->
+                                                val failure = VerificationResult(VerificationStatus.ERROR, details = err.message ?: "Verification failed. The alarm remains active.")
+                                                verification = failure
+                                                setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_VERIFICATION_STATUS, failure.status.name).putExtra(EXTRA_VERIFICATION_DETAILS, failure.details))
+                                            }
+                                        verifying = false
+                                    }
                                     .onFailure { error = it.message ?: "Could not submit this proof" }
                                 saving = false
                             }
@@ -82,5 +121,9 @@ class ProofCaptureActivity : ComponentActivity() {
         const val EXTRA_ACTIVITY_NAME = "com.proofalarm.capture.ACTIVITY_NAME"
         const val EXTRA_INSTRUCTIONS = "com.proofalarm.capture.INSTRUCTIONS"
         const val EXTRA_PROOF_DELETED = "com.proofalarm.capture.PROOF_DELETED"
+        const val EXTRA_VERIFICATION_STATUS = "com.proofalarm.capture.VERIFICATION_STATUS"
+        const val EXTRA_VERIFICATION_DETAILS = "com.proofalarm.capture.VERIFICATION_DETAILS"
+        const val EXTRA_VERIFIED = "com.proofalarm.capture.VERIFIED"
     }
 }
+

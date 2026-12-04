@@ -68,8 +68,11 @@ private fun ActiveAlarmScreen(title: String, category: String, validation: Strin
     val context = androidx.compose.ui.platform.LocalContext.current
     val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            proofStatus = if (result.data?.getBooleanExtra(ProofCaptureActivity.EXTRA_PROOF_DELETED, false) == true) "Submitted proof deleted · alarm remains active"
-            else "Proof saved privately · awaiting verification"
+            val data = result.data
+            val verified = data?.getBooleanExtra(ProofCaptureActivity.EXTRA_VERIFIED, false) == true
+            proofStatus = if (verified) "Verified · ${data?.getStringExtra(ProofCaptureActivity.EXTRA_VERIFICATION_DETAILS).orEmpty()}"
+            else "${data?.getStringExtra(ProofCaptureActivity.EXTRA_VERIFICATION_STATUS) ?: "Not verified"} · ${data?.getStringExtra(ProofCaptureActivity.EXTRA_VERIFICATION_DETAILS).orEmpty()}"
+            if (verified) (context as? ActiveAlarmActivity)?.finish()
         }
     }
     Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -106,3 +109,4 @@ private fun ActiveAlarmScreen(title: String, category: String, validation: Strin
         dismissButton = { OutlinedButton(onClick = { confirmStop = false }) { Text("Keep ringing") } }
     )
 }
+

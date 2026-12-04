@@ -17,10 +17,11 @@ class AlarmStopReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val sessionId = intent.getLongExtra(AlarmAudioService.EXTRA_SESSION_ID, -1L)
+        val verified = intent.getBooleanExtra(EXTRA_VERIFIED, false)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (sessionId > 0) sessionDao.setStatus(sessionId, "EMERGENCY_DISMISSED")
+                if (sessionId > 0) sessionDao.setStatus(sessionId, if (verified) "COMPLETED" else "EMERGENCY_DISMISSED", if (verified) System.currentTimeMillis() else null)
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, AlarmAudioService::class.java).setAction(AlarmAudioService.ACTION_STOP)
@@ -29,4 +30,7 @@ class AlarmStopReceiver : BroadcastReceiver() {
             } finally { pending.finish() }
         }
     }
+
+    companion object { const val EXTRA_VERIFIED = "com.proofalarm.alarm.VERIFIED" }
 }
+

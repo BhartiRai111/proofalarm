@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.proofalarm.domain.verification.VerificationResult
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -81,6 +82,8 @@ fun ProofCaptureScreen(
     isSubmitted: Boolean,
     isDeleted: Boolean,
     submissionError: String?,
+    verification: VerificationResult?,
+    isVerifying: Boolean,
     onExit: () -> Unit,
     onDeleteSubmitted: () -> Unit,
     onSubmit: (relativePath: String, mediaType: String) -> Unit
@@ -144,7 +147,7 @@ fun ProofCaptureScreen(
             Text(instructions, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 isDeleted -> DeletedCard(onExit)
-                isSubmitted -> SubmittedCard(isSaving, submissionError, onExit, onDeleteSubmitted)
+                isSubmitted -> SubmittedCard(isSaving, isVerifying, verification, submissionError, onExit, onDeleteSubmitted)
                 capturedPath != null -> PreviewContent(
                     path = capturedPath!!,
                     video = isVideo,
@@ -266,19 +269,24 @@ private fun ColumnScope.PreviewContent(path: String, video: Boolean, isSaving: B
             Text(if (isSaving) "  Saving…" else "  Submit proof")
         }
     }
-    Text("Submission stays on this device. Activity verification will be added in Phase 4.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Your video is analyzed on this device. It is not uploaded to a server.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun ColumnScope.SubmittedCard(isSaving: Boolean, error: String?, onExit: () -> Unit, onDelete: () -> Unit) {
+private fun ColumnScope.SubmittedCard(isSaving: Boolean, isVerifying: Boolean, verification: VerificationResult?, error: String?, onExit: () -> Unit, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
-            Text("Proof submitted", style = MaterialTheme.typography.headlineSmall)
-            Text("Saved privately and marked pending. This submission has not been verified, so your alarm will keep ringing.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (isVerifying) CircularProgressIndicator(Modifier.size(42.dp))
+            else Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+            Text(if (isVerifying) "Checking your proof…" else verification?.status?.name?.replace('_', ' ') ?: "Proof submitted", style = MaterialTheme.typography.headlineSmall)
+            Text(verification?.details ?: if (isVerifying) "Pose detection is analyzing the video on this device." else "Saved privately. The alarm keeps ringing until verification succeeds.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            verification?.detectedCount?.let { Text("Complete squats detected: $it", style = MaterialTheme.typography.titleMedium) }
+            verification?.confidence?.let { Text("Pose confidence: ${(it * 100).toInt()}%", style = MaterialTheme.typography.bodySmall) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            OutlinedButton(onClick = onDelete, enabled = !isSaving, modifier = Modifier.padding(top = 12.dp)) {
-                Text(if (isSaving) "Deleting…" else "Delete this proof")
+            if (verification?.status?.name != "VERIFIED") {
+                OutlinedButton(onClick = { capturedPath = null; onDelete() }, enabled = !isSaving && !isVerifying, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(if (isSaving) "Removing…" else "Retry with a new video")
+                }
             }
             Button(onClick = onExit, modifier = Modifier.padding(top = 16.dp)) { Text("Return to alarm") }
         }
@@ -299,3 +307,4 @@ private fun ColumnScope.DeletedCard(onExit: () -> Unit) {
 private fun formatDuration(seconds: Int): String = "%02d:%02d".format(seconds / 60, seconds % 60)
 
 private const val MAX_VIDEO_SECONDS = 120
+

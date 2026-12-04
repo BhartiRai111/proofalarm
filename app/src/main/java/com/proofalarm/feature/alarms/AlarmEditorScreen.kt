@@ -57,7 +57,7 @@ private val categories = listOf("Wake Up", "Sleep", "Drink Water", "Breakfast", 
 private val weekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private data class ProofPlan(val title: String, val config: String)
 private val templates = mapOf(
-    "Wake Up" to ProofPlan("5 squats or jumps (video)", "{\"media\":\"video\",\"exercise\":\"squat_or_jump\",\"count\":5}"),
+    "Wake Up" to ProofPlan("5 squats (video)", "{\"media\":\"video\",\"exercise\":\"squat\",\"count\":5}"),
     "Sleep" to ProofPlan("Bedtime confirmation", "{\"type\":\"bedtime_confirmation\"}"),
     "Drink Water" to ProofPlan("Drinking video", "{\"media\":\"video\",\"action\":\"drinking\"}"),
     "Breakfast" to ProofPlan("Food photo", "{\"media\":\"photo\",\"subject\":\"meal\",\"meal\":\"breakfast\"}"),
@@ -166,14 +166,14 @@ fun AlarmEditorScreen(onBack: () -> Unit, viewModel: AlarmEditorViewModel = hilt
                             value = Regex("\\d+").find(state.validationConfig)?.value ?: "5",
                             onValueChange = { count ->
                                 val safeCount = count.filter(Char::isDigit).take(2).ifBlank { "5" }
-                                val verb = if (state.category == "Wake Up") "squats or jumps (video)" else "exercise repetitions (video)"
+                                val verb = if (state.category == "Wake Up") "squats (video)" else "squats (video)"
                                 viewModel.update { current -> current.copy(validationType = "$safeCount $verb", validationConfig = Regex("\\\"count\\\"\\s*:\\s*\\d+").replace(current.validationConfig, "\"count\":$safeCount")) }
                             },
                             label = { Text("Required count") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                         )
                     }
-                    Text("This stores your requirement. Camera capture and proof checking are being built in later phases.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text("Squat videos are checked on this device. Water, food, gym, study and jump verification are not supported yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 }
             }
 
@@ -199,3 +199,4 @@ fun AlarmEditorScreen(onBack: () -> Unit, viewModel: AlarmEditorViewModel = hilt
         }
     }
 }
+
