@@ -108,7 +108,8 @@ private fun NextAlarmCard(alarm: Alarm?, onQuickAdd: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
                 Button(onClick = onQuickAdd, shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
-                    Text("  Quick add alarm")
+                    Spacer(Modifier.size(8.dp))
+                    Text("Quick add alarm")
                 }
             } else {
                 Text(alarm.scheduledTime, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
@@ -153,5 +154,7 @@ private fun greeting(): String = when (LocalTime.now().hour) {
     in 12..16 -> "afternoon"
     else -> "evening"
 }
+
+
 
 
