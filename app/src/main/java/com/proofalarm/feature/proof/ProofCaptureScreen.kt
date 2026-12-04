@@ -157,7 +157,7 @@ fun ProofCaptureScreen(
                     },
                     onSubmit = {
                         val file = File(capturedPath!!)
-                        val relativePath = runCatching { file.relativeTo(File(context.filesDir)).invariantSeparatorsPath }.getOrNull()
+                        val relativePath = runCatching { file.relativeTo(context.filesDir).invariantSeparatorsPath }.getOrNull()
                         if (relativePath == null) error = "The captured file is outside private app storage."
                         else onSubmit(relativePath, if (isVideo) "VIDEO" else "PHOTO")
                     }
