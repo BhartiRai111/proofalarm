@@ -1,0 +1,13 @@
+package com.proofalarm.core.database
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [AlarmEntity::class, TaskSessionEntity::class, ProofRecordEntity::class, DailyStatisticsEntity::class],
+    version = 1,
+    exportSchema = true
+)
+abstract class ProofAlarmDatabase : RoomDatabase() {
+    abstract fun alarmDao(): AlarmDao
+}
