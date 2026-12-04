@@ -43,5 +43,6 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          profile: Pixel 2
           script: gradle --no-daemon connectedDebugAndroidTest
+
+
