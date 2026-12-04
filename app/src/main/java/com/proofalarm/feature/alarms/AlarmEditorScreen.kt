@@ -59,13 +59,13 @@ private data class ProofPlan(val title: String, val config: String)
 private val templates = mapOf(
     "Wake Up" to ProofPlan("5 squats (video)", "{\"media\":\"video\",\"exercise\":\"squat\",\"count\":5}"),
     "Sleep" to ProofPlan("Bedtime confirmation", "{\"type\":\"bedtime_confirmation\"}"),
-    "Drink Water" to ProofPlan("Drinking video", "{\"media\":\"video\",\"action\":\"drinking\"}"),
+    "Drink Water" to ProofPlan("Drinking gesture with bottle/cup (video)", "{\"media\":\"video\",\"action\":\"drinking\"}"),
     "Breakfast" to ProofPlan("Food photo", "{\"media\":\"photo\",\"subject\":\"meal\",\"meal\":\"breakfast\"}"),
     "Lunch" to ProofPlan("Food photo", "{\"media\":\"photo\",\"subject\":\"meal\",\"meal\":\"lunch\"}"),
     "Dinner" to ProofPlan("Food photo", "{\"media\":\"photo\",\"subject\":\"meal\",\"meal\":\"dinner\"}"),
-    "Gym" to ProofPlan("Workout-ready photo", "{\"media\":\"photo\",\"context\":\"workout_ready\"}"),
+    "Gym" to ProofPlan("Gym/workout equipment photo", "{\"media\":\"photo\",\"context\":\"workout_ready\"}"),
     "Exercise" to ProofPlan("5 exercise repetitions (video)", "{\"media\":\"video\",\"action\":\"exercise_repetitions\",\"count\":5}"),
-    "Study" to ProofPlan("Study setup photo", "{\"media\":\"photo\",\"subject\":\"study_setup\"}"),
+    "Study" to ProofPlan("Book or computer study setup photo", "{\"media\":\"photo\",\"subject\":\"study_setup\"}"),
     "Medicine" to ProofPlan("Medicine taken confirmation", "{\"type\":\"medicine_checkin\"}")
 )
 
@@ -173,7 +173,19 @@ fun AlarmEditorScreen(onBack: () -> Unit, viewModel: AlarmEditorViewModel = hilt
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                         )
                     }
-                    Text("Squat videos are checked on this device. Water, food, gym, study and jump verification are not supported yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text(
+                        when (state.category) {
+                            "Wake Up", "Exercise" -> "Squat form and repetitions are checked on this device. Jump verification is not supported yet."
+                            "Drink Water" -> "The video check looks for a bottle/cup and a hand-to-mouth gesture; it cannot confirm swallowing."
+                            "Breakfast", "Lunch", "Dinner" -> "The photo check recognizes food labels on this device."
+                            "Gym" -> "The photo check looks for gym/workout labels; it cannot confirm physical gym attendance."
+                            "Study" -> "The photo check looks for study setup labels such as books or computers."
+                            else -> "This activity uses a local confirmation; no AI proof check is available yet."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
                 }
             }
 

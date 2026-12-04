@@ -280,8 +280,11 @@ private fun ColumnScope.SubmittedCard(isSaving: Boolean, isVerifying: Boolean, v
             else Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
             Text(if (isVerifying) "Checking your proof…" else verification?.status?.name?.replace('_', ' ') ?: "Proof submitted", style = MaterialTheme.typography.headlineSmall)
             Text(verification?.details ?: if (isVerifying) "Pose detection is analyzing the video on this device." else "Saved privately. The alarm keeps ringing until verification succeeds.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            verification?.detectedCount?.let { Text("Complete squats detected: $it", style = MaterialTheme.typography.titleMedium) }
-            verification?.confidence?.let { Text("Pose confidence: ${(it * 100).toInt()}%", style = MaterialTheme.typography.bodySmall) }
+            verification?.detectedCount?.let {
+                val countLabel = if (activityName.contains("water", ignoreCase = true)) "Complete drinking gestures detected" else "Complete squats detected"
+                Text("$countLabel: $it", style = MaterialTheme.typography.titleMedium)
+            }
+            verification?.confidence?.let { Text("Model confidence: ${(it * 100).toInt()}%", style = MaterialTheme.typography.bodySmall) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (verification?.status?.name != "VERIFIED") {
                 OutlinedButton(onClick = onDelete, enabled = !isSaving && !isVerifying, modifier = Modifier.padding(top = 12.dp)) {
